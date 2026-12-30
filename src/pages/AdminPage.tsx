@@ -92,7 +92,8 @@ function AdminAuthGate() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const needsSetup = status?.configured === false;
+  const needsSetup = status?.mode === 'unconfigured';
+  const needsEnvVars = status?.mode === 'env-required';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -155,7 +156,9 @@ function AdminAuthGate() {
             <p className="text-sm text-espresso-600 leading-relaxed">
               {needsSetup
                 ? 'Set your admin email and password once to lock the dashboard and manage dishes and customer orders.'
-                : 'Sign in to manage menu dishes, prices, images, and customer orders.'}
+                : needsEnvVars
+                ? 'Add ADMIN_EMAIL and ADMIN_PASSWORD in Netlify Site configuration → Environment variables, then redeploy to enable sign-in.'
+                : 'Sign in to manage menu dishes, prices, images, testimonials, and customer orders.'}
             </p>
           </div>
         </div>
@@ -233,7 +236,7 @@ function AdminAuthGate() {
 
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || needsEnvVars}
             className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-lg bg-burgundy-900 text-cream-50 text-sm font-semibold hover:bg-burgundy-800 disabled:opacity-60 transition-colors cursor-pointer"
           >
             {isSubmitting ? (

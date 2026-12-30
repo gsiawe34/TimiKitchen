@@ -156,7 +156,7 @@ export interface CustomerCreateOrderInput {
 
 export interface AdminAuthStatus {
   configured: boolean;
-  mode: 'env' | 'claimed' | 'unconfigured';
+  mode: 'env' | 'claimed' | 'unconfigured' | 'env-required';
 }
 
 export interface AdminSession {

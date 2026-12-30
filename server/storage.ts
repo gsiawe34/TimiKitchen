@@ -12,12 +12,21 @@ import type {
   Testimonial,
 } from '../src/types/domain';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const IS_SERVERLESS = Boolean(
+  process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME
+);
+
+const DATA_DIR = IS_SERVERLESS
+  ? path.resolve('/tmp', 'timis-kitchen-data')
+  : path.resolve(process.cwd(), 'data');
+
 const MENU_FILE = path.join(DATA_DIR, 'menu.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const TESTIMONIALS_FILE = path.join(DATA_DIR, 'testimonials.json');
 const AUTH_FILE = path.join(DATA_DIR, 'admin-auth.json');
 export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
+
+export const isServerlessRuntime = IS_SERVERLESS;
 
 export interface StoredAdminAuth {
   email: string;
@@ -107,6 +116,7 @@ export function generateNextOrderId(existingOrders: Order[]): string {
 }
 
 export function getStoredAdminAuth(): StoredAdminAuth | null {
+  if (IS_SERVERLESS) return null;
   ensureDirectories();
   if (!fs.existsSync(AUTH_FILE)) return null;
   try {
@@ -125,6 +135,7 @@ export function getStoredAdminAuth(): StoredAdminAuth | null {
 }
 
 export function saveStoredAdminAuth(auth: StoredAdminAuth): void {
+  if (IS_SERVERLESS) return;
   writeJsonAtomic(AUTH_FILE, auth);
 }
 
@@ -145,7 +156,6 @@ export function safeCompareStrings(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf-8');
   const bufB = Buffer.from(b, 'utf-8');
   if (bufA.length !== bufB.length) {
-    // Compare against itself to avoid immediate length-based shortcut
     crypto.timingSafeEqual(bufA, bufA);
     return false;
   }
@@ -174,16 +184,11 @@ export function slugify(input: string): string {
     .slice(0, 64) || `dish-${Date.now()}`;
 }
 
-/**
- * Validates raw uploaded image bytes against JPEG, PNG, and WebP magic headers.
- */
 export function detectImageExtension(buffer: Buffer): '.jpg' | '.png' | '.webp' | null {
   if (buffer.length < 12) return null;
-  // JPEG: FF D8 FF
   if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
     return '.jpg';
   }
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
   if (
     buffer[0] === 0x89 &&
     buffer[1] === 0x50 &&
@@ -196,7 +201,6 @@ export function detectImageExtension(buffer: Buffer): '.jpg' | '.png' | '.webp' 
   ) {
     return '.png';
   }
-  // WebP: RIFF .... WEBP
   if (
     buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
     buffer.subarray(8, 12).toString('ascii') === 'WEBP'

@@ -44,10 +44,20 @@ export async function apiRequest<T>(
     : null;
 
   if (!response.ok) {
-    const message =
-      payload && typeof payload === 'object' && 'error' in payload && typeof payload.error === 'string'
-        ? payload.error
-        : `Request failed (${response.status})`;
+    let message: string;
+    if (
+      payload &&
+      typeof payload === 'object' &&
+      'error' in payload &&
+      typeof payload.error === 'string'
+    ) {
+      message = payload.error;
+    } else if (response.status === 404 && url.startsWith('/api/')) {
+      message =
+        'Admin API not found (404). Make sure Netlify Functions are enabled by deploying this repo with netlify.toml.';
+    } else {
+      message = `Request failed (${response.status})`;
+    }
     throw new ApiError(message, response.status);
   }
 
