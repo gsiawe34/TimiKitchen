@@ -1,0 +1,6 @@
+{
+  "name": "Timi's Kitchen",
+  "description": "Authentic Nigerian restaurant in Otiotio, Yenagoa, Bayelsa State serving fresh pepper soups, traditional soups, rice dishes, and special delicacies.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

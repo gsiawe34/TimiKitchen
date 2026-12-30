@@ -1,0 +1,190 @@
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { SEED_CATEGORIES } from '../src/data/categories';
+import { SEED_MENU_ITEMS } from '../src/data/menuItems';
+import type {
+  CategorySlug,
+  MenuItem,
+  Order,
+  OrderStatus,
+} from '../src/types/domain';
+
+const DATA_DIR = path.resolve(process.cwd(), 'data');
+const MENU_FILE = path.join(DATA_DIR, 'menu.json');
+const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
+const AUTH_FILE = path.join(DATA_DIR, 'admin-auth.json');
+export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
+
+export interface StoredAdminAuth {
+  email: string;
+  passwordSalt: string;
+  passwordHash: string;
+  createdAt: string;
+}
+
+function ensureDirectories(): void {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  if (!fs.existsSync(UPLOADS_DIR)) {
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  }
+}
+
+function writeJsonAtomic(filePath: string, data: unknown): void {
+  ensureDirectories();
+  const tempPath = `${filePath}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+  fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), 'utf-8');
+  fs.renameSync(tempPath, filePath);
+}
+
+function readJsonFile<T>(filePath: string, fallback: T): T {
+  ensureDirectories();
+  if (!fs.existsSync(filePath)) {
+    return fallback;
+  }
+  try {
+    const raw = fs.readFileSync(filePath, 'utf-8');
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export function getStoredMenu(): MenuItem[] {
+  ensureDirectories();
+  if (!fs.existsSync(MENU_FILE)) {
+    writeJsonAtomic(MENU_FILE, SEED_MENU_ITEMS);
+    return [...SEED_MENU_ITEMS];
+  }
+  const items = readJsonFile<MenuItem[]>(MENU_FILE, SEED_MENU_ITEMS);
+  return Array.isArray(items) ? items : [...SEED_MENU_ITEMS];
+}
+
+export function saveStoredMenu(items: MenuItem[]): void {
+  writeJsonAtomic(MENU_FILE, items);
+}
+
+export function getStoredOrders(): Order[] {
+  const orders = readJsonFile<Order[]>(ORDERS_FILE, []);
+  return Array.isArray(orders) ? orders : [];
+}
+
+export function saveStoredOrders(orders: Order[]): void {
+  writeJsonAtomic(ORDERS_FILE, orders);
+}
+
+export function generateNextOrderId(existingOrders: Order[]): string {
+  let maxNumber = 1000;
+  for (const order of existingOrders) {
+    const match = /^TK-(\d+)$/.exec(order.id);
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (parsed > maxNumber) {
+        maxNumber = parsed;
+      }
+    }
+  }
+  return `TK-${maxNumber + 1}`;
+}
+
+export function getStoredAdminAuth(): StoredAdminAuth | null {
+  ensureDirectories();
+  if (!fs.existsSync(AUTH_FILE)) return null;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(AUTH_FILE, 'utf-8')) as Partial<StoredAdminAuth>;
+    if (
+      typeof parsed.email === 'string' &&
+      typeof parsed.passwordSalt === 'string' &&
+      typeof parsed.passwordHash === 'string'
+    ) {
+      return parsed as StoredAdminAuth;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStoredAdminAuth(auth: StoredAdminAuth): void {
+  writeJsonAtomic(AUTH_FILE, auth);
+}
+
+export function hashPassword(password: string, saltHex?: string): { salt: string; hash: string } {
+  const salt = saltHex ?? crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return { salt, hash: derived };
+}
+
+export function verifyPasswordScrypt(password: string, salt: string, expectedHashHex: string): boolean {
+  const candidate = crypto.scryptSync(password, salt, 64);
+  const expected = Buffer.from(expectedHashHex, 'hex');
+  if (candidate.length !== expected.length) return false;
+  return crypto.timingSafeEqual(candidate, expected);
+}
+
+export function safeCompareStrings(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf-8');
+  const bufB = Buffer.from(b, 'utf-8');
+  if (bufA.length !== bufB.length) {
+    // Compare against itself to avoid immediate length-based shortcut
+    crypto.timingSafeEqual(bufA, bufA);
+    return false;
+  }
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+export function getCategoryBySlug(slug: CategorySlug) {
+  return SEED_CATEGORIES.find((cat) => cat.slug === slug) ?? null;
+}
+
+export function isValidOrderStatus(value: unknown): value is OrderStatus {
+  return (
+    value === 'pending' ||
+    value === 'confirmed' ||
+    value === 'completed' ||
+    value === 'cancelled'
+  );
+}
+
+export function slugify(input: string): string {
+  return input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64) || `dish-${Date.now()}`;
+}
+
+/**
+ * Validates raw uploaded image bytes against JPEG, PNG, and WebP magic headers.
+ */
+export function detectImageExtension(buffer: Buffer): '.jpg' | '.png' | '.webp' | null {
+  if (buffer.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return '.jpg';
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
+    return '.png';
+  }
+  // WebP: RIFF .... WEBP
+  if (
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return '.webp';
+  }
+  return null;
+}
