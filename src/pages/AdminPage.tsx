@@ -6,6 +6,7 @@ import {
   Edit3,
   Loader2,
   LogOut,
+  MessageSquareQuote,
   Plus,
   RefreshCw,
   Search,
@@ -16,17 +17,29 @@ import {
 } from 'lucide-react';
 import { AdminOrderModal } from '../components/admin/AdminOrderModal';
 import { DishFormModal } from '../components/admin/DishFormModal';
+import { TestimonialFormModal } from '../components/admin/TestimonialFormModal';
 import { BrandLogo } from '../components/BrandLogo';
 import { FoodImage } from '../components/FoodImage';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { useCart } from '../context/CartContext';
 import { cn, formatNgn } from '../lib/format';
 import { ApiError } from '../services/apiClient';
-import { adminMenuService, menuService } from '../services/menuService';
+import {
+  adminMenuService,
+  adminTestimonialService,
+  menuService,
+} from '../services/menuService';
 import { orderService } from '../services/orderService';
-import type { Category, CategorySlug, MenuItem, Order, OrderStatus } from '../types/domain';
+import type {
+  Category,
+  CategorySlug,
+  MenuItem,
+  Order,
+  OrderStatus,
+  Testimonial,
+} from '../types/domain';
 
-type AdminTab = 'orders' | 'dishes';
+type AdminTab = 'orders' | 'dishes' | 'testimonials';
 type OrderFilter = 'all' | 'active' | 'completed' | 'cancelled';
 
 function formatOrderDate(iso: string): string {
@@ -250,6 +263,7 @@ export function AdminPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
@@ -268,6 +282,11 @@ export function AdminPage() {
   const [editingDish, setEditingDish] = useState<MenuItem | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
+  // Testimonial State
+  const [isTestimonialModalOpen, setIsTestimonialModalOpen] = useState(false);
+  const [editingTestimonial, setEditingTestimonial] = useState<Testimonial | null>(null);
+  const [deleteTestimonialId, setDeleteTestimonialId] = useState<string | null>(null);
+
   const showNotice = useCallback((type: 'success' | 'error', text: string) => {
     setFeedback({ type, text });
     window.setTimeout(() => {
@@ -278,14 +297,16 @@ export function AdminPage() {
   const loadDashboardData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [cats, dishes, fetchedOrders] = await Promise.all([
+      const [cats, dishes, fetchedOrders, fetchedTestimonials] = await Promise.all([
         menuService.getCategories(),
         menuService.getMenuItems(),
         orderService.listAdminOrders(),
+        menuService.getTestimonials(),
       ]);
       setCategories(cats);
       setMenuItems(dishes);
       setOrders(fetchedOrders);
+      setTestimonials(fetchedTestimonials);
       syncWithMenu(dishes);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -413,6 +434,36 @@ export function AdminPage() {
         return;
       }
       showNotice('error', err instanceof Error ? err.message : 'Failed to delete dish.');
+    }
+  };
+
+  const handleTestimonialSaved = (saved: Testimonial, isNew: boolean) => {
+    setTestimonials((prev) =>
+      isNew ? [saved, ...prev] : prev.map((item) => (item.id === saved.id ? saved : item))
+    );
+    showNotice(
+      'success',
+      isNew
+        ? `Added testimonial from "${saved.authorLabel}".`
+        : `Updated testimonial from "${saved.authorLabel}".`
+    );
+  };
+
+  const handleDeleteTestimonial = async (entry: Testimonial) => {
+    try {
+      await adminTestimonialService.deleteTestimonial(entry.id);
+      setTestimonials((prev) => prev.filter((item) => item.id !== entry.id));
+      setDeleteTestimonialId(null);
+      showNotice('success', `Deleted testimonial from "${entry.authorLabel}".`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        await logoutAdmin();
+        return;
+      }
+      showNotice(
+        'error',
+        err instanceof Error ? err.message : 'Failed to delete testimonial.'
+      );
     }
   };
 
@@ -546,11 +597,27 @@ export function AdminPage() {
               )}
             >
               <UtensilsCrossed className="w-4 h-4" aria-hidden="true" />
-              <span>Manage Dishes ({menuItems.length})</span>
+              <span>Dishes ({menuItems.length})</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'testimonials'}
+              onClick={() => setActiveTab('testimonials')}
+              className={cn(
+                'inline-flex items-center gap-2 min-h-[40px] px-4 rounded-md text-sm font-medium transition-colors cursor-pointer',
+                activeTab === 'testimonials'
+                  ? 'bg-cream-50 text-burgundy-900 shadow-sm'
+                  : 'text-espresso-700 hover:text-burgundy-900'
+              )}
+            >
+              <MessageSquareQuote className="w-4 h-4" aria-hidden="true" />
+              <span>Testimonials ({testimonials.length})</span>
             </button>
           </div>
 
-          {activeTab === 'orders' ? (
+          {activeTab === 'orders' && (
             <button
               type="button"
               onClick={() => setIsOrderModalOpen(true)}
@@ -559,7 +626,8 @@ export function AdminPage() {
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>Place Order</span>
             </button>
-          ) : (
+          )}
+          {activeTab === 'dishes' && (
             <button
               type="button"
               onClick={() => {
@@ -570,6 +638,19 @@ export function AdminPage() {
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>Add Dish</span>
+            </button>
+          )}
+          {activeTab === 'testimonials' && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingTestimonial(null);
+                setIsTestimonialModalOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-5 rounded-lg bg-spice-600 text-cream-50 text-sm font-semibold hover:bg-spice-700 transition-colors cursor-pointer self-start sm:self-auto"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Add Testimonial</span>
             </button>
           )}
         </div>
@@ -984,6 +1065,119 @@ export function AdminPage() {
             </div>
           </div>
         )}
+
+        {/* TESTIMONIALS TAB */}
+        {activeTab === 'testimonials' && (
+          <div className="space-y-5">
+            {testimonials.length === 0 ? (
+              <div className="bg-cream-50 border border-cream-300 rounded-2xl px-6 py-16 text-center space-y-4">
+                <div className="w-14 h-14 rounded-full bg-cream-200 text-burgundy-900 flex items-center justify-center mx-auto">
+                  <MessageSquareQuote className="w-6 h-6" aria-hidden="true" />
+                </div>
+                <div className="space-y-1.5 max-w-md mx-auto">
+                  <h2 className="font-display text-2xl font-semibold text-burgundy-900">
+                    No Testimonials Yet
+                  </h2>
+                  <p className="text-sm text-espresso-600 leading-relaxed">
+                    Add verified customer reviews here and they will display live on the Timi&apos;s Kitchen homepage.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingTestimonial(null);
+                    setIsTestimonialModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 min-h-[44px] px-6 rounded-lg bg-spice-600 text-cream-50 text-sm font-semibold hover:bg-spice-700 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  <span>Add First Testimonial</span>
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {testimonials.map((entry) => {
+                  const isConfirmingDelete = deleteTestimonialId === entry.id;
+                  return (
+                    <article
+                      key={entry.id}
+                      className={cn(
+                        'flex flex-col justify-between bg-cream-50 rounded-2xl p-6 gap-5 border',
+                        entry.isPlaceholder
+                          ? 'border-dashed border-gold-600/55'
+                          : 'border-cream-300'
+                      )}
+                    >
+                      <div className="space-y-3">
+                        <p
+                          className={cn(
+                            'text-xs font-semibold',
+                            entry.isPlaceholder ? 'text-gold-600' : 'text-[#1F6F4A]'
+                          )}
+                        >
+                          {entry.isPlaceholder ? 'Sample Placeholder' : 'Verified Review'}
+                        </p>
+                        <blockquote className="text-sm text-espresso-800 leading-relaxed italic">
+                          &ldquo;{entry.quote}&rdquo;
+                        </blockquote>
+                      </div>
+
+                      <div className="pt-4 border-t border-cream-200 space-y-4">
+                        <div className="text-xs">
+                          <p className="font-semibold text-espresso-900">
+                            {entry.authorLabel}
+                          </p>
+                          <p className="text-espresso-500 mt-0.5">{entry.locationLabel}</p>
+                        </div>
+
+                        {isConfirmingDelete ? (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteTestimonial(entry)}
+                              className="flex-1 min-h-[36px] px-3 rounded-md bg-[#B91C1C] text-white text-xs font-medium hover:bg-[#991B1B] cursor-pointer"
+                            >
+                              Confirm Delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTestimonialId(null)}
+                              className="min-h-[36px] px-3 rounded-md border border-cream-300 text-espresso-700 text-xs font-medium hover:bg-cream-200 cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingTestimonial(entry);
+                                setIsTestimonialModalOpen(true);
+                              }}
+                              className="inline-flex items-center justify-center gap-1.5 flex-1 h-9 px-3 rounded-md border border-cream-300 bg-white text-burgundy-900 text-xs font-medium hover:bg-cream-200 transition-colors cursor-pointer"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTestimonialId(entry.id)}
+                              className="inline-flex items-center justify-center gap-1.5 flex-1 h-9 px-3 rounded-md border border-[#F2C7C7] bg-[#FDF3F3] text-[#B91C1C] text-xs font-medium hover:bg-[#FCE6E6] transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Modals */}
@@ -1003,6 +1197,13 @@ export function AdminPage() {
           setOrders((prev) => [newOrder, ...prev]);
           showNotice('success', `Order ${newOrder.id} placed for ${newOrder.customerName}.`);
         }}
+      />
+
+      <TestimonialFormModal
+        isOpen={isTestimonialModalOpen}
+        editingTestimonial={editingTestimonial}
+        onClose={() => setIsTestimonialModalOpen(false)}
+        onSaved={handleTestimonialSaved}
       />
     </div>
   );

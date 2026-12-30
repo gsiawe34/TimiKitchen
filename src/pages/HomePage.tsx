@@ -244,43 +244,53 @@ export function HomePage({ onNavigate }: HomePageProps) {
         </div>
       </section>
 
-      {/* 5. TESTIMONIALS (Clearly Identified Sample Placeholders) */}
-      <section className="py-16 sm:py-20 lg:py-24 bg-cream-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl mb-10 space-y-2.5">
-            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-burgundy-900 tracking-tight text-balance">
-              Customer Testimonials
-            </h2>
-            <p className="text-sm text-espresso-600 leading-relaxed">
-              Sample placeholders displayed below until verified reviews from Timi&apos;s Kitchen guests are supplied and published.
-            </p>
-          </div>
+      {/* 5. TESTIMONIALS (Live from Backend; Placeholders Clearly Identified) */}
+      {testimonials.length > 0 && (
+        <section className="py-16 sm:py-20 lg:py-24 bg-cream-100">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl mb-10 space-y-2.5">
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-burgundy-900 tracking-tight text-balance">
+                Customer Testimonials
+              </h2>
+              <p className="text-sm text-espresso-600 leading-relaxed">
+                {testimonials.every((entry) => entry.isPlaceholder)
+                  ? "Sample placeholders displayed below until verified reviews from Timi's Kitchen guests are supplied and published."
+                  : "Reflections shared by guests dining with Timi's Kitchen across Yenagoa."}
+              </p>
+            </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
-            {testimonials.map((entry) => (
-              <figure
-                key={entry.id}
-                className="flex flex-col justify-between bg-cream-50 border border-dashed border-gold-600/50 rounded-xl p-6 gap-6"
-              >
-                <div className="space-y-3">
-                  <p className="text-xs font-medium text-gold-600">
-                    Sample Placeholder · Awaiting Verified Review
-                  </p>
-                  <blockquote className="text-sm text-espresso-700 leading-relaxed italic">
-                    &ldquo;{entry.quote}&rdquo;
-                  </blockquote>
-                </div>
-                <figcaption className="pt-4 border-t border-cream-200 text-xs text-espresso-500">
-                  <span className="block font-semibold text-espresso-800">
-                    {entry.authorLabel}
-                  </span>
-                  <span className="block mt-0.5">{entry.locationLabel}</span>
-                </figcaption>
-              </figure>
-            ))}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+              {testimonials.map((entry) => (
+                <figure
+                  key={entry.id}
+                  className={
+                    entry.isPlaceholder
+                      ? 'flex flex-col justify-between bg-cream-50 border border-dashed border-gold-600/50 rounded-xl p-6 gap-6'
+                      : 'flex flex-col justify-between bg-cream-50 border border-cream-300 rounded-xl p-6 gap-6'
+                  }
+                >
+                  <div className="space-y-3">
+                    {entry.isPlaceholder && (
+                      <p className="text-xs font-medium text-gold-600">
+                        Sample Placeholder · Awaiting Verified Review
+                      </p>
+                    )}
+                    <blockquote className="text-sm text-espresso-700 leading-relaxed italic">
+                      &ldquo;{entry.quote}&rdquo;
+                    </blockquote>
+                  </div>
+                  <figcaption className="pt-4 border-t border-cream-200 text-xs text-espresso-500">
+                    <span className="block font-semibold text-espresso-800">
+                      {entry.authorLabel}
+                    </span>
+                    <span className="block mt-0.5">{entry.locationLabel}</span>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }

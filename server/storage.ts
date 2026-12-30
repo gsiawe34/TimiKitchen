@@ -3,16 +3,19 @@ import fs from 'fs';
 import path from 'path';
 import { SEED_CATEGORIES } from '../src/data/categories';
 import { SEED_MENU_ITEMS } from '../src/data/menuItems';
+import { SAMPLE_TESTIMONIALS } from '../src/data/testimonials';
 import type {
   CategorySlug,
   MenuItem,
   Order,
   OrderStatus,
+  Testimonial,
 } from '../src/types/domain';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const MENU_FILE = path.join(DATA_DIR, 'menu.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
+const TESTIMONIALS_FILE = path.join(DATA_DIR, 'testimonials.json');
 const AUTH_FILE = path.join(DATA_DIR, 'admin-auth.json');
 export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 
@@ -73,6 +76,20 @@ export function getStoredOrders(): Order[] {
 
 export function saveStoredOrders(orders: Order[]): void {
   writeJsonAtomic(ORDERS_FILE, orders);
+}
+
+export function getStoredTestimonials(): Testimonial[] {
+  ensureDirectories();
+  if (!fs.existsSync(TESTIMONIALS_FILE)) {
+    writeJsonAtomic(TESTIMONIALS_FILE, SAMPLE_TESTIMONIALS);
+    return [...SAMPLE_TESTIMONIALS];
+  }
+  const items = readJsonFile<Testimonial[]>(TESTIMONIALS_FILE, SAMPLE_TESTIMONIALS);
+  return Array.isArray(items) ? items : [...SAMPLE_TESTIMONIALS];
+}
+
+export function saveStoredTestimonials(items: Testimonial[]): void {
+  writeJsonAtomic(TESTIMONIALS_FILE, items);
 }
 
 export function generateNextOrderId(existingOrders: Order[]): string {

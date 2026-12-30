@@ -164,3 +164,11 @@ export interface AdminSession {
   email: string;
 }
 
+export interface TestimonialInput {
+  authorLabel: string;
+  locationLabel: string;
+  quote: string;
+  isPlaceholder: boolean;
+}
+
+

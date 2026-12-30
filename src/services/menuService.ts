@@ -9,6 +9,7 @@ import type {
   MenuItemInput,
   MenuQueryOptions,
   Testimonial,
+  TestimonialInput,
 } from '../types/domain';
 import { apiRequest } from './apiClient';
 import type { MenuRepository } from './repository';
@@ -77,7 +78,11 @@ export class ApiMenuRepository implements MenuRepository {
   }
 
   async getTestimonials(): Promise<Testimonial[]> {
-    return SAMPLE_TESTIMONIALS;
+    try {
+      return await apiRequest<Testimonial[]>('/api/testimonials');
+    } catch {
+      return [...SAMPLE_TESTIMONIALS];
+    }
   }
 }
 
@@ -130,5 +135,36 @@ export const adminMenuService = {
       body: JSON.stringify({ dataBase64 }),
     });
     return res.imageUrl;
+  },
+};
+
+export const adminTestimonialService = {
+  async createTestimonial(input: TestimonialInput): Promise<Testimonial> {
+    return apiRequest<Testimonial>('/api/admin/testimonials', {
+      method: 'POST',
+      auth: true,
+      body: JSON.stringify(input),
+    });
+  },
+
+  async updateTestimonial(id: string, input: TestimonialInput): Promise<Testimonial> {
+    return apiRequest<Testimonial>(
+      `/api/admin/testimonials/${encodeURIComponent(id)}`,
+      {
+        method: 'PUT',
+        auth: true,
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  async deleteTestimonial(id: string): Promise<{ ok: boolean; id: string }> {
+    return apiRequest<{ ok: boolean; id: string }>(
+      `/api/admin/testimonials/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+        auth: true,
+      }
+    );
   },
 };

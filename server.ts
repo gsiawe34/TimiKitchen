@@ -12,18 +12,20 @@ import {
   getStoredAdminAuth,
   getStoredMenu,
   getStoredOrders,
+  getStoredTestimonials,
   hashPassword,
   isValidOrderStatus,
   safeCompareStrings,
   saveStoredAdminAuth,
   saveStoredMenu,
   saveStoredOrders,
+  saveStoredTestimonials,
   slugify,
   verifyPasswordScrypt,
 } from './server/storage';
 import { SEED_CATEGORIES } from './src/data/categories';
 import { isSafeImageUrl } from './src/lib/url';
-import type { CategorySlug, MenuItem, Order, OrderItem } from './src/types/domain';
+import type { CategorySlug, MenuItem, Order, OrderItem, Testimonial } from './src/types/domain';
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
@@ -219,6 +221,10 @@ async function startServer() {
       return a.sortOrder - b.sortOrder;
     });
     res.json(sorted);
+  });
+
+  app.get('/api/testimonials', (_req: Request, res: Response) => {
+    res.json(getStoredTestimonials());
   });
 
   // Public Customer Checkout Order Endpoint (server recomputes totals)
@@ -629,6 +635,84 @@ async function startServer() {
     };
     saveStoredOrders(orders);
     res.json(orders[index]);
+  });
+
+  // Protected Testimonials Management CRUD
+  app.post('/api/admin/testimonials', requireAdmin, (req: AuthenticatedRequest, res: Response) => {
+    const authorLabel = cleanString(req.body?.authorLabel, 100);
+    const locationLabel = cleanString(req.body?.locationLabel, 100);
+    const quote = cleanString(req.body?.quote, 600);
+    const isPlaceholder = req.body?.isPlaceholder === true;
+
+    if (!authorLabel) {
+      res.status(400).json({ error: 'Customer name is required.' });
+      return;
+    }
+    if (!quote) {
+      res.status(400).json({ error: 'Testimonial quote is required.' });
+      return;
+    }
+
+    const testimonials = getStoredTestimonials();
+    const created: Testimonial = {
+      id: `review-${crypto.randomUUID().slice(0, 8)}`,
+      authorLabel,
+      locationLabel: locationLabel || 'Yenagoa',
+      quote,
+      isPlaceholder,
+    };
+
+    testimonials.unshift(created);
+    saveStoredTestimonials(testimonials);
+    res.status(201).json(created);
+  });
+
+  app.put('/api/admin/testimonials/:id', requireAdmin, (req: AuthenticatedRequest, res: Response) => {
+    const id = cleanString(req.params.id, 100);
+    const testimonials = getStoredTestimonials();
+    const index = testimonials.findIndex((item) => item.id === id);
+    if (index === -1) {
+      res.status(404).json({ error: 'Testimonial not found.' });
+      return;
+    }
+
+    const authorLabel = cleanString(req.body?.authorLabel, 100);
+    const locationLabel = cleanString(req.body?.locationLabel, 100);
+    const quote = cleanString(req.body?.quote, 600);
+    const isPlaceholder = req.body?.isPlaceholder === true;
+
+    if (!authorLabel) {
+      res.status(400).json({ error: 'Customer name is required.' });
+      return;
+    }
+    if (!quote) {
+      res.status(400).json({ error: 'Testimonial quote is required.' });
+      return;
+    }
+
+    const updated: Testimonial = {
+      ...testimonials[index],
+      authorLabel,
+      locationLabel: locationLabel || 'Yenagoa',
+      quote,
+      isPlaceholder,
+    };
+
+    testimonials[index] = updated;
+    saveStoredTestimonials(testimonials);
+    res.json(updated);
+  });
+
+  app.delete('/api/admin/testimonials/:id', requireAdmin, (req: AuthenticatedRequest, res: Response) => {
+    const id = cleanString(req.params.id, 100);
+    const testimonials = getStoredTestimonials();
+    const filtered = testimonials.filter((item) => item.id !== id);
+    if (filtered.length === testimonials.length) {
+      res.status(404).json({ error: 'Testimonial not found.' });
+      return;
+    }
+    saveStoredTestimonials(filtered);
+    res.json({ ok: true, id });
   });
 
   // Mount Vite middleware in dev or serve built SPA assets in production
