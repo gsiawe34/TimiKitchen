@@ -47,14 +47,41 @@ const runtimeFallbackSecret = crypto.randomBytes(32);
 const revokedTokens = new Set<string>();
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 
+function readEnvVar(name: string): string {
+  const netlifyEnv = (
+    globalThis as {
+      Netlify?: { env?: { get?: (key: string) => string | undefined } };
+    }
+  ).Netlify?.env?.get;
+
+  const raw =
+    (typeof netlifyEnv === 'function' ? netlifyEnv(name) : undefined) ??
+    process.env[name] ??
+    '';
+
+  return typeof raw === 'string' ? raw : '';
+}
+
+function stripWrappingQuotes(value: string): string {
+  const trimmed = value.trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1);
+  }
+  return trimmed;
+}
+
 function getSessionSecret(): Buffer {
-  const configured = process.env.SESSION_SECRET?.trim() ?? '';
+  const configured = stripWrappingQuotes(readEnvVar('SESSION_SECRET'));
   if (configured.length >= 16) {
     return Buffer.from(configured, 'utf-8');
   }
   // Derive a deterministic signing key from ADMIN_PASSWORD so stateless tokens
   // remain valid across Netlify serverless function cold starts.
-  const adminPassword = process.env.ADMIN_PASSWORD ?? '';
+  const adminPassword = stripWrappingQuotes(readEnvVar('ADMIN_PASSWORD'));
   if (adminPassword.length > 0) {
     return crypto
       .createHash('sha256')
@@ -120,12 +147,19 @@ function checkRateLimit(ip: string): boolean {
 }
 
 function getEnvAdminCredentials(): { email: string; password: string } | null {
-  const envEmail = process.env.ADMIN_EMAIL?.trim() ?? '';
-  const envPassword = process.env.ADMIN_PASSWORD ?? '';
+  const envEmail = stripWrappingQuotes(readEnvVar('ADMIN_EMAIL'));
+  const envPassword = stripWrappingQuotes(readEnvVar('ADMIN_PASSWORD'));
   if (envEmail.length > 0 && envPassword.length > 0) {
     return { email: envEmail.toLowerCase(), password: envPassword };
   }
   return null;
+}
+
+function getEnvPresence(): { hasEmail: boolean; hasPassword: boolean } {
+  return {
+    hasEmail: stripWrappingQuotes(readEnvVar('ADMIN_EMAIL')).length > 0,
+    hasPassword: stripWrappingQuotes(readEnvVar('ADMIN_PASSWORD')).length > 0,
+  };
 }
 
 function getAuthMode(): 'env' | 'claimed' | 'unconfigured' | 'env-required' {
@@ -343,9 +377,15 @@ export async function handleApiRequest(
   // Admin Auth Status
   if (method === 'GET' && routePath === '/api/admin/status') {
     const mode = getAuthMode();
+    const { hasEmail, hasPassword } = getEnvPresence();
     return {
       status: 200,
-      body: { configured: mode === 'env' || mode === 'claimed', mode },
+      body: {
+        configured: mode === 'env' || mode === 'claimed',
+        mode,
+        hasEmail,
+        hasPassword,
+      },
     };
   }
 

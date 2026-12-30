@@ -85,7 +85,7 @@ function getStatusMeta(status: OrderStatus): { label: string; className: string;
 }
 
 function AdminAuthGate() {
-  const { status, isCheckingStatus, setupAdmin, loginAdmin } = useAdminAuth();
+  const { status, isCheckingStatus, refreshStatus, setupAdmin, loginAdmin } = useAdminAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -157,11 +157,47 @@ function AdminAuthGate() {
               {needsSetup
                 ? 'Set your admin email and password once to lock the dashboard and manage dishes and customer orders.'
                 : needsEnvVars
-                ? 'Add ADMIN_EMAIL and ADMIN_PASSWORD in Netlify Site configuration → Environment variables, then redeploy to enable sign-in.'
+                ? 'Netlify has not detected your admin environment variables yet.'
                 : 'Sign in to manage menu dishes, prices, images, testimonials, and customer orders.'}
             </p>
           </div>
         </div>
+
+        {needsEnvVars && (
+          <div className="rounded-xl border border-gold-600/40 bg-gold-100/60 p-4 space-y-3 text-xs text-espresso-800 leading-relaxed">
+            <p className="font-semibold text-burgundy-900">
+              Detected environment status
+            </p>
+            <ul className="space-y-1">
+              <li>
+                <span className="font-mono font-medium">ADMIN_EMAIL</span>:{' '}
+                <span className={status?.hasEmail ? 'text-[#1F6F4A] font-semibold' : 'text-[#B91C1C] font-semibold'}>
+                  {status?.hasEmail ? 'Detected' : 'Missing'}
+                </span>
+              </li>
+              <li>
+                <span className="font-mono font-medium">ADMIN_PASSWORD</span>:{' '}
+                <span className={status?.hasPassword ? 'text-[#1F6F4A] font-semibold' : 'text-[#B91C1C] font-semibold'}>
+                  {status?.hasPassword ? 'Detected' : 'Missing'}
+                </span>
+              </li>
+            </ul>
+            <ol className="list-decimal list-inside space-y-1 pt-1 text-espresso-700">
+              <li>Open <strong>Site configuration → Environment variables</strong> on Netlify.</li>
+              <li>Add exact names <code className="font-mono">ADMIN_EMAIL</code> and <code className="font-mono">ADMIN_PASSWORD</code> (no <code className="font-mono">VITE_</code> prefix).</li>
+              <li>Set <strong>Scopes</strong> to <strong>All scopes</strong> (must include <strong>Functions</strong>).</li>
+              <li>Click <strong>Deploys → Trigger deploy → Clear cache and deploy site</strong>.</li>
+            </ol>
+            <button
+              type="button"
+              onClick={() => void refreshStatus()}
+              className="w-full min-h-[38px] inline-flex items-center justify-center gap-2 rounded-lg border border-cream-300 bg-white text-burgundy-900 text-xs font-semibold hover:bg-cream-200 transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Recheck Status</span>
+            </button>
+          </div>
+        )}
 
         {error && (
           <p
