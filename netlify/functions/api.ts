@@ -13,16 +13,19 @@ export default async function handler(request: Request): Promise<Response> {
   if (method !== 'GET' && method !== 'HEAD') {
     const contentType = request.headers.get('content-type') || '';
     if (contentType.includes('application/json')) {
-      try {
-        parsedBody = await request.json();
-      } catch {
-        return new Response(
-          JSON.stringify({ error: 'Invalid JSON request body.' }),
-          {
-            status: 400,
-            headers: { 'Content-Type': 'application/json' },
-          }
-        );
+      const rawText = await request.text();
+      if (rawText.trim().length > 0) {
+        try {
+          parsedBody = JSON.parse(rawText);
+        } catch {
+          return new Response(
+            JSON.stringify({ error: 'Invalid JSON request body.' }),
+            {
+              status: 400,
+              headers: { 'Content-Type': 'application/json' },
+            }
+          );
+        }
       }
     }
   }

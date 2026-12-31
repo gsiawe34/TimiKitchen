@@ -1,6 +1,6 @@
 import 'dotenv/config';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 import express, { type Request, type Response } from 'express';
 import { createServer as createViteServer } from 'vite';
 import { handleApiRequest } from './server/apiCore';

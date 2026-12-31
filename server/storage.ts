@@ -1,6 +1,6 @@
-import crypto from 'crypto';
-import fs from 'fs';
-import path from 'path';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { SEED_CATEGORIES } from '../src/data/categories';
 import { SEED_MENU_ITEMS } from '../src/data/menuItems';
 import { SAMPLE_TESTIMONIALS } from '../src/data/testimonials';
@@ -13,7 +13,9 @@ import type {
 } from '../src/types/domain';
 
 const IS_SERVERLESS = Boolean(
-  process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME
+  process.env.NETLIFY ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME ||
+    typeof (globalThis as { Netlify?: unknown }).Netlify !== 'undefined'
 );
 
 const DATA_DIR = IS_SERVERLESS

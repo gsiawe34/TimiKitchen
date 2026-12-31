@@ -29,7 +29,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const { auth = false, headers: customHeaders, ...rest } = options;
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(rest.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     ...(customHeaders as Record<string, string> | undefined),
   };
 
